@@ -1,61 +1,96 @@
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import FormField from "../FormFild/FormField";
 import FileDropzone from "../FileDrop/FileDropzone";
 import TipsBox from "../TipsBox/TipsBox";
+import { api } from "../../api";
 import "./SupportForm.css";
 
 const CATEGORIES = ["Hardware", "Software", "Network", "Payments", "Other"];
-const emptyForm = { title: "", category: "", description: "" };
-// Form for submitting a support request
+
+const emptyForm = {
+  title: "",
+  category: "",
+  description: "",
+};
+
 export default function SupportForm() {
   const navigate = useNavigate();
+
   const [form, setForm] = useState(emptyForm);
   const [files, setFiles] = useState([]);
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   function handleChange(e) {
     const { name, value } = e.target;
+
     setForm((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => ({ ...prev, [name]: undefined }));
+    setSubmitError("");
   }
 
   function validate() {
     const next = {};
+
     if (!form.title.trim()) next.title = "Enter a title.";
     if (!form.category) next.category = "Choose a category.";
-    if (!form.description.trim()) next.description = "Describe the problem.";
+    if (!form.description.trim()) {
+      next.description = "Describe the problem.";
+    }
+
     return next;
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+
     const next = validate();
     setErrors(next);
+
     if (Object.keys(next).length > 0) return;
 
-    // where the real fetch would go
-    console.log("Ticket submitted:", form, files);
-    const ticket = {
-      id: 1000 + Math.floor(Math.random() * 9000),
-      subject: form.title,
-      category: form.category,
-      submittedBy: "gooober · alex@goofygoober.co.uk",
-      status: "In Progress",
-    };
+    setSubmitting(true);
+    setSubmitError("");
 
-    navigate("/submitted", { state: { ticket } });
+    try {
+      const result = await api.createTicket({
+        title: form.title.trim(),
+        category: form.category,
+        description: form.description.trim(),
+        source: "main_pos",
+      });
+
+      const ticket = {
+        id: result.ticket_number,
+        ticketId: result.ticket_id,
+        subject: form.title,
+        category: form.category,
+        submittedBy: "Your account",
+        status: "Open",
+      };
+
+      navigate("/submitted", { state: { ticket } });
+    } catch (error) {
+      setSubmitError(error.message || "Could not submit your ticket.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function handleClear() {
     setForm(emptyForm);
     setFiles([]);
     setErrors({});
+    setSubmitError("");
   }
 
   return (
     <form className="panel" onSubmit={handleSubmit} noValidate>
       <h1>Make a support request</h1>
+
       <p className="hint">
         Fields marked <span className="required">*</span> are required.
       </p>
@@ -87,9 +122,10 @@ export default function SupportForm() {
             <option value="" disabled>
               Select a category
             </option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
+
+            {CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {category}
               </option>
             ))}
           </select>
@@ -120,12 +156,28 @@ export default function SupportForm() {
 
       <TipsBox />
 
+      {submitError && (
+        <p className="error" role="alert">
+          {submitError}
+        </p>
+      )}
+
       <div className="actions">
-        <button type="button" className="btn btn--danger" onClick={handleClear}>
+        <button
+          type="button"
+          className="btn btn--danger"
+          onClick={handleClear}
+          disabled={submitting}
+        >
           Clear
         </button>
-        <button type="submit" className="btn btn--primary">
-          Submit ticket
+
+        <button
+          type="submit"
+          className="btn btn--primary"
+          disabled={submitting}
+        >
+          {submitting ? "Submitting..." : "Submit ticket"}
         </button>
       </div>
     </form>
