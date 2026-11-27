@@ -44,41 +44,51 @@ export default function SupportForm() {
     return next;
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  
+async function handleSubmit(e) {
+  e.preventDefault();
 
-    const next = validate();
-    setErrors(next);
+  const next = validate();
+  setErrors(next);
 
-    if (Object.keys(next).length > 0) return;
+  if (Object.keys(next).length > 0) return;
 
-    setSubmitting(true);
-    setSubmitError("");
+  setSubmitting(true);
+  setSubmitError("");
 
-    try {
-      const result = await api.createTicket({
-        title: form.title.trim(),
-        category: form.category,
-        description: form.description.trim(),
-        source: "main_pos",
-      });
+  try {
+    // Create the ticket first
+    const result = await api.createTicket({
+      title: form.title.trim(),
+      category: form.category,
+      description: form.description.trim(),
+      source: "main_pos",
+    });
 
-      const ticket = {
-        id: result.ticket_number,
-        ticketId: result.ticket_id,
-        subject: form.title,
-        category: form.category,
-        submittedBy: "Your account",
-        status: "Open",
-      };
-
-      navigate("/submitted", { state: { ticket } });
-    } catch (error) {
-      setSubmitError(error.message || "Could not submit your ticket.");
-    } finally {
-      setSubmitting(false);
+    // Upload selected attachments
+    for (const file of files) {
+      await api.uploadAttachment(result.ticket_id, file);
     }
+
+    const ticket = {
+      id: result.ticket_number,
+      ticketId: result.ticket_id,
+      subject: form.title,
+      category: form.category,
+      submittedBy: "Your account",
+      status: "Open",
+    };
+
+    navigate("/submitted", { state: { ticket } });
+  } catch (error) {
+    setSubmitError(
+      error.message || "Could not submit your ticket or upload attachments."
+    );
+  } finally {
+    setSubmitting(false);
   }
+}
+
 
   function handleClear() {
     setForm(emptyForm);

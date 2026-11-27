@@ -1,11 +1,14 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
+
 import TabBar from "./components/TabBar/TabBar";
 import SupportForm from "./components/Form/SupportForm";
 import TicketConfirmation from "./components/Confirmation/TicketConfirmation";
 import TicketList from "./components/TicketList/TicketList";
 import TicketDetail from "./components/TicketDetail/TicketDetail";
-import { initialTickets } from "./data/Ticket";
+import { api } from "./api";
+
 import "./SupportRequest.css";
 
 const TABS = [
@@ -24,52 +27,86 @@ function Placeholder({ title }) {
   );
 }
 
+function formatStatus(status) {
+  if (status === "Awaiting Reply") return "Waiting for you";
+  if (status === "In Progress") return "In progress";
+  if (status === "Open") return "In progress";
+  return status;
+}
+
 export default function SupportRequest() {
-  // The tickets live here so every page sees the same list
-  const [tickets, setTickets] = useState(initialTickets);
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Change some fields of one ticket
-  function updateTicket(id, changes) {
-    setTickets((prev) => prev.map((t) => (t.id === id ? { ...t, ...changes } : t)));
+  async function loadTickets() {
+    try {
+      setError("");
+
+      const result = await api.getTickets();
+
+      const formattedTickets = result.tickets.map((ticket) => ({
+        id: ticket.ticket_number,
+        ticketId: ticket.ticket_id,
+        title: ticket.title,
+        category: ticket.category,
+        status: formatStatus(ticket.status),
+        unread: false,
+        createdAt: ticket.created_at,
+        updatedAt: ticket.updated_at || ticket.created_at,
+        agents: [],
+        messages: [],
+      }));
+
+      setTickets(formattedTickets);
+    } catch (err) {
+      setError(err.message || "Could not load your tickets.");
+    } finally {
+      setLoading(false);
+    }
   }
 
-  // Called by the support form. Returns the new ticket.
-  function addTicket({ title, category, description }) {
-    const now = new Date().toISOString();
-    const ticket = {
-      id: Math.max(...tickets.map((t) => t.id)) + 1, // a real server would assign this
-      title,
-      category,
-      status: "In progress",
-      unread: false,
-      createdAt: now,
-      updatedAt: now,
-      agents: [],
-      messages: [
-        {
-          id: 1,
-          from: "user",
-          time: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
-          text: description,
-        },
-      ],
-    };
-    setTickets((prev) => [...prev, ticket]);
-    return ticket;
-  }
+  useEffect(() => {
+    loadTickets();
+  }, []);
 
-  // The badge counts tickets with an unread reply
-  const unreadCount = tickets.filter((t) => t.unread).length;
+  const unreadCount = tickets.filter((ticket) => ticket.unread).length;
 
   return (
     <div className="support-app">
       <TabBar tabs={TABS} ticketCount={unreadCount} />
 
       <Routes>
-        <Route path="/" element={<SupportForm onAddTicket={addTicket} />} />
+        <Route path="/" element={<SupportForm />} />
+
         <Route path="/submitted" element={<TicketConfirmation />} />
-        <Route path="/tickets" element={<TicketList tickets={tickets} />} />
-        <Route path="/tickets/:id" element={<TicketDetail tickets={tickets} onUpdate={updateTicket} />} />
+
+        <Route
+          path="/tickets"
+          element={
+            loading ? (
+              <section className="panel">
+                <p>Loading your tickets...</p>
+              </section>
+            ) : error ? (
+              <section className="panel">
+                <h1>Could not load tickets</h1>
+                <p className="error">{error}</p>
+                <button className="btn btn--primary" onClick={loadTickets}>
+                  Try again
+                </button>
+              </section>
+            ) : (
+              <TicketList tickets={tickets} />
+            )
+          }
+        />
+
+        <Route
+          path="/tickets/:id"
+          element={<TicketDetail tickets={tickets} />}
+        />
+
         <Route path="/articles" element={<Placeholder title="Goober time" />} />
         <Route path="/bot" element={<Placeholder title="Goofy Goober" />} />
       </Routes>

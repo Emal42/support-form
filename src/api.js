@@ -4,6 +4,7 @@ const API_URL = import.meta.env.VITE_API_URL;
 async function request(endpoint, options = {}) {
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
+    cache: "no-store",
     headers: {
       "X-Dev-Auth-Key": import.meta.env.VITE_DEV_AUTH_KEY,
       "X-Dev-User-Id": import.meta.env.VITE_DEV_USER_ID,
@@ -49,4 +50,14 @@ export const api = {
     request(`/tickets/${ticketId}/close`, {
       method: "PATCH",
     }),
+    uploadAttachment: (ticketId, file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return request(`/tickets/${ticketId}/attachments`, {
+    method: "POST",
+    body: formData,
+  });
+},
 };
+

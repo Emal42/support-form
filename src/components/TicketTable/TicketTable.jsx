@@ -43,7 +43,7 @@ export default function TicketTable({ tickets }) {
                 <td>{formatDate(t.createdAt)}</td>
                 <td>{formatDate(t.updatedAt)}</td>
                 <td>
-                  <Link to={`/tickets/${t.id}`} className="btn btn--primary btn--small">
+                  <Link to={`/tickets/${t.ticketId}`} className="btn btn--primary btn--small">
                     Open
                   </Link>
                 </td>
