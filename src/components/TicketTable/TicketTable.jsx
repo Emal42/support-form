@@ -1,9 +1,9 @@
+
 import { Link } from "react-router-dom";
 import StatusPill from "../StatusPill/StatusPill";
 import { formatDate } from "../../data/Ticket";
 import "./TicketTable.css";
 
-// Props: tickets (array, already filtered and sorted)
 export default function TicketTable({ tickets }) {
   if (tickets.length === 0) {
     return <p className="hint">No tickets match your filters.</p>;
@@ -29,21 +29,32 @@ export default function TicketTable({ tickets }) {
               <th><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
+
           <tbody>
             {tickets.map((t) => (
               <tr key={t.id} className={t.unread ? "unread" : ""}>
                 <td>
-                  <span className={`dot ${t.unread ? "" : "dot--hidden"}`} />
+                  <span
+                    className={`dot ${t.unread ? "" : "dot--hidden"}`}
+                    aria-label={t.unread ? "Unread staff reply" : ""}
+                  />
                   #{t.id}
                 </td>
+
                 <td className="title">{t.title}</td>
                 <td>{t.category}</td>
                 <td><StatusPill status={t.status} /></td>
-                <td>{t.messages.length}</td>
+
+                <td>{t.messageCount ?? 0}</td>
+
                 <td>{formatDate(t.createdAt)}</td>
                 <td>{formatDate(t.updatedAt)}</td>
+
                 <td>
-                  <Link to={`/tickets/${t.ticketId}`} className="btn btn--primary btn--small">
+                  <Link
+                    to={`/tickets/${t.ticketId}`}
+                    className="btn btn--primary btn--small"
+                  >
                     Open
                   </Link>
                 </td>

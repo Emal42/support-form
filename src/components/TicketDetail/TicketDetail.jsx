@@ -44,7 +44,19 @@ export default function TicketDetail() {
         api.getMessages(id),
       ]);
 
+      // Check whether any staff replies are unread
+      const hasUnreadStaffMessages = messageData.messages.some(
+        (message) =>
+          message.sender_type === "staff" && !message.is_read
+      );
+
+      // Mark staff replies as read when the customer views the ticket
+      if (hasUnreadStaffMessages) {
+        await api.markMessagesRead(id);
+      }
+
       setTicket(ticketData);
+
       setMessages(
         messageData.messages.map((message) => ({
           id: message.message_id,
@@ -52,7 +64,7 @@ export default function TicketDetail() {
           author: message.staff_name || "Support",
           time: formatMessageTime(message.created_at),
           text: message.message,
-          seen: message.is_read,
+          seen: message.sender_type === "staff" || message.is_read,
         }))
       );
     } catch (err) {
@@ -63,14 +75,14 @@ export default function TicketDetail() {
   }
 
   useEffect(() => {
-  loadTicket();
-
-  const interval = setInterval(() => {
     loadTicket();
-  }, 5000);
 
-  return () => clearInterval(interval);
-}, [id]);
+    const interval = setInterval(() => {
+      loadTicket();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [id]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });

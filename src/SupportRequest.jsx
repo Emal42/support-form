@@ -51,7 +51,16 @@ export default function SupportRequest() {
         title: ticket.title,
         category: ticket.category,
         status: formatStatus(ticket.status),
-        unread: false,
+
+        // Red dot when staff messages are unread
+        unread: ticket.has_unread_staff_messages,
+
+        // Total number of messages in the ticket
+        messageCount: ticket.message_count ?? 0,
+
+        // Number of unread staff messages
+        unreadCount: ticket.unread_staff_count ?? 0,
+
         createdAt: ticket.created_at,
         updatedAt: ticket.updated_at || ticket.created_at,
         agents: [],
