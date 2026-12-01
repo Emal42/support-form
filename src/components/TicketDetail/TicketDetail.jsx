@@ -62,7 +62,13 @@ export default function TicketDetail() {
         messageData.messages.map((message) => ({
           id: message.message_id,
           from: message.sender_type === "customer" ? "user" : "support",
-          author: message.staff_name || "Support",
+
+          // Show customer messages as "You"
+          author:
+            message.sender_type === "customer"
+              ? "You"
+              : message.staff_name || "Support",
+
           time: formatMessageTime(message.created_at),
           text: message.message,
           seen: message.sender_type === "staff" || message.is_read,
