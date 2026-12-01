@@ -32,6 +32,9 @@ export default function TicketDetail() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [reopening, setReopening] = useState(false);
+  const [showReopenModal, setShowReopenModal] = useState(false);
+  const [reopenReason, setReopenReason] = useState("");
 
   const bottomRef = useRef(null);
 
@@ -44,13 +47,11 @@ export default function TicketDetail() {
         api.getMessages(id),
       ]);
 
-      // Check whether any staff replies are unread
       const hasUnreadStaffMessages = messageData.messages.some(
         (message) =>
           message.sender_type === "staff" && !message.is_read
       );
 
-      // Mark staff replies as read when the customer views the ticket
       if (hasUnreadStaffMessages) {
         await api.markMessagesRead(id);
       }
@@ -75,6 +76,7 @@ export default function TicketDetail() {
   }
 
   useEffect(() => {
+    setLoading(true);
     loadTicket();
 
     const interval = setInterval(() => {
@@ -117,6 +119,30 @@ export default function TicketDetail() {
     }
   }
 
+  async function handleReopen(e) {
+    e.preventDefault();
+
+    const reason = reopenReason.trim();
+
+    if (!reason || reopening) return;
+
+    setReopening(true);
+    setError("");
+
+    try {
+      await api.reopenTicket(id, reason);
+
+      setShowReopenModal(false);
+      setReopenReason("");
+
+      await loadTicket();
+    } catch (err) {
+      setError(err.message || "Could not reopen this ticket.");
+    } finally {
+      setReopening(false);
+    }
+  }
+
   if (loading) {
     return (
       <section className="panel">
@@ -146,6 +172,16 @@ export default function TicketDetail() {
 
   const resolved = ticket.status === "Resolved";
 
+  const resolvedAt = ticket.resolved_at
+    ? new Date(ticket.resolved_at).getTime()
+    : NaN;
+
+  const canReopen =
+    resolved &&
+    Number.isFinite(resolvedAt) &&
+    Date.now() - resolvedAt <= 7 * 24 * 60 * 60 * 1000 &&
+    Date.now() >= resolvedAt;
+
   return (
     <section className="panel">
       <div className="detail-head">
@@ -158,7 +194,9 @@ export default function TicketDetail() {
           ←
         </button>
 
-        <h1>#{ticket.ticket_number} · {ticket.title}</h1>
+        <h1>
+          #{ticket.ticket_number} · {ticket.title}
+        </h1>
 
         <StatusPill status={formatStatus(ticket.status)} />
 
@@ -171,6 +209,17 @@ export default function TicketDetail() {
             ✓ Mark as resolved
           </button>
         )}
+
+        {canReopen && (
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => setShowReopenModal(true)}
+            disabled={reopening}
+          >
+            ↻ Reopen ticket
+          </button>
+        )}
       </div>
 
       <div className="meta">
@@ -180,7 +229,11 @@ export default function TicketDetail() {
         </span>
       </div>
 
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
 
       <div className="chat">
         <p className="system-note">
@@ -198,7 +251,9 @@ export default function TicketDetail() {
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={resolved ? "This ticket is resolved" : "Write the message..."}
+          placeholder={
+            resolved ? "This ticket is resolved" : "Write the message..."
+          }
           aria-label="Message"
           disabled={resolved || sending}
         />
@@ -211,6 +266,76 @@ export default function TicketDetail() {
           {sending ? "Sending..." : "Send"}
         </button>
       </form>
+
+
+      {/* Reopen ticket popup */}
+      {showReopenModal && (
+        <div className="reopen-overlay">
+          <section
+            className="reopen-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reopen-title"
+            aria-describedby="reopen-description"
+          >
+            <div className="reopen-modal-header">
+              <div className="reopen-icon">↻</div>
+              <h2 id="reopen-title">Reopen your ticket</h2>
+            </div>
+
+            <p id="reopen-description" className="reopen-description">
+              Please tell our support team why you need further assistance.
+              Your reason will be sent directly to our Discord support team.
+            </p>
+
+            <form onSubmit={handleReopen}>
+              <label htmlFor="reopen-reason" className="reopen-label">
+                Reason for reopening
+              </label>
+
+              <textarea
+                id="reopen-reason"
+                className="reopen-textarea"
+                value={reopenReason}
+                onChange={(e) => setReopenReason(e.target.value)}
+                placeholder="Explain why you need further support..."
+                rows={5}
+                maxLength={1000}
+                required
+              />
+
+              <div className="reopen-character-count">
+                {reopenReason.length}/1000 characters
+              </div>
+
+              {error && <p className="error" role="alert">{error}</p>}
+
+              <div className="reopen-actions">
+                <button
+                  type="button"
+                  className="reopen-cancel"
+                  onClick={() => {
+                    setShowReopenModal(false);
+                    setReopenReason("");
+                    setError("");
+                  }}
+                  disabled={reopening}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="btn btn--primary reopen-submit"
+                  disabled={reopening || !reopenReason.trim()}
+                >
+                  {reopening ? "Reopening..." : "↻ Submit and reopen"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </section>
   );
 }

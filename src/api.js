@@ -18,8 +18,25 @@ async function request(endpoint, options = {}) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        throw new Error(data.detail || "Something went wrong");
-    }
+  let errorMessage = "Something went wrong";
+
+  if (typeof data.detail === "string") {
+    errorMessage = data.detail;
+  } else if (Array.isArray(data.detail)) {
+    errorMessage = data.detail
+      .map((item) => item.msg || JSON.stringify(item))
+      .join(", ");
+  } else if (data.detail && typeof data.detail === "object") {
+    errorMessage =
+      data.detail.message ||
+      data.detail.msg ||
+      JSON.stringify(data.detail);
+  } else if (data.message) {
+    errorMessage = data.message;
+  }
+
+  throw new Error(errorMessage);
+}
 
     return data;
 }
@@ -50,9 +67,12 @@ export const api = {
         request(`/tickets/${ticketId}/close`, {
             method: "PATCH",
         }),
-    reopenTicket: (ticketId) =>
+    reopenTicket: (ticketId, reason) =>
         request(`/tickets/${ticketId}/reopen`, {
             method: "PATCH",
+            body: JSON.stringify({
+                reason: reason,
+            }),
         }),
     markMessagesRead: (ticketId) =>
         request(`/tickets/${ticketId}/messages/read`, {
